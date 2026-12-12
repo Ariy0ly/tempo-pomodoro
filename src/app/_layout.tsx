@@ -8,6 +8,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { TempoSplashOverlay } from '@/components/tempo-splash-overlay';
 import { TEMPO_COLORS } from '@/constants/moods';
 import { AmbientAudioProvider } from '@/context/ambient-audio-context';
 import { MoodProvider } from '@/context/mood-context';
@@ -53,6 +54,7 @@ export default function RootLayout() {
                     <Stack.Screen name="index" />
                     <Stack.Screen name="history" options={{ animation: 'slide_from_left' }} />
                   </Stack>
+                  <TempoSplashOverlay ready={Boolean(fontsLoaded || fontError)} />
                 </AmbientAudioProvider>
               </TimerProvider>
             </SessionProvider>
