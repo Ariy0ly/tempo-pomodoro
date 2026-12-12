@@ -281,8 +281,6 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       try {
         const currentPhase = phaseRef.current;
         const currentSettings = settingsRef.current;
-        const now = Date.now();
-        const elapsedSinceEnd = Math.max(0, now - expectedEndTimeMs);
 
         if (currentPhase === 'focus') {
           addSessionRef.current({
@@ -301,34 +299,15 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
           const isLongBreak = nextCount >= currentSettings.sessionsBeforeLongBreak;
           const nextCycleCount = isLongBreak ? 0 : nextCount;
           const nextBreakPhase: TimerPhase = isLongBreak ? 'longBreak' : 'shortBreak';
-          const breakDurationMs = getPhaseDurationMs(nextBreakPhase, currentSettings);
 
+          // Prepare the break but keep it idle: the countdown only starts when
+          // the user acknowledges the alarm, so no break time is lost while
+          // the alarm overlay is visible.
+          endTimeMsRef.current = null;
           setCompletedFocusInCycle(nextCycleCount);
-
-          if (elapsedSinceEnd >= breakDurationMs) {
-            // Both focus and the subsequent break elapsed while backgrounded.
-            endTimeMsRef.current = null;
-            setPhase('focus');
-            setStatus('idle');
-            setRemainingMs(getPhaseDurationMs('focus', currentSettings));
-            setActiveAlarm({
-              id: `${Date.now()}`,
-              completedPhase: 'focus',
-              nextPhase: 'focus',
-              completedMinutes: currentSettings.focusMinutes,
-              tag: tagRef.current,
-            });
-            cancelScheduledNotification();
-            triggerCompletionFeedback();
-            return;
-          }
-
-          const nextBreakRemaining = breakDurationMs - elapsedSinceEnd;
-          const nextBreakEnd = expectedEndTimeMs + breakDurationMs;
-          endTimeMsRef.current = nextBreakEnd;
           setPhase(nextBreakPhase);
-          setStatus('running');
-          setRemainingMs(nextBreakRemaining);
+          setStatus('idle');
+          setRemainingMs(getPhaseDurationMs(nextBreakPhase, currentSettings));
           setActiveAlarm({
             id: `${Date.now()}`,
             completedPhase: 'focus',
@@ -336,8 +315,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
             completedMinutes: currentSettings.focusMinutes,
             tag: tagRef.current,
           });
+          cancelScheduledNotification();
           triggerCompletionFeedback();
-          scheduleEndNotification(nextBreakPhase, nextBreakEnd);
         } else {
           // Break ended: return cleanly to Focus ready state and trigger alarm.
           const completedMinutes =
@@ -363,7 +342,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         isCompletingRef.current = false;
       }
     },
-    [cancelScheduledNotification, scheduleEndNotification, triggerCompletionFeedback]
+    [cancelScheduledNotification, triggerCompletionFeedback]
   );
 
   const syncRemaining = useCallback(() => {
@@ -516,9 +495,9 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      if (currentAlarm.completedPhase !== 'focus' && statusRef.current === 'idle') {
-        start();
-      }
+      // The completed phase prepares the next one in idle state; start it only
+      // now that the user has acknowledged the alarm by tapping continue.
+      start();
     },
     [activeAlarm, start, stop]
   );
