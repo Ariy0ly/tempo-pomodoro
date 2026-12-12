@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -13,18 +13,22 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { ActionPill } from '@/components/action-pill';
+import { AlarmOverlay } from '@/components/alarm-overlay';
+import { AmbientAudioModal } from '@/components/ambient-audio-modal';
 import { HistoryView } from '@/components/history/history-view';
 import {
-  ClockSlidersIcon,
   PauseIcon,
   PlayIcon,
   StopIcon,
   TagIcon,
+  VolumeOffIcon,
+  VolumeOnIcon,
 } from '@/components/icons/tempo-icons';
 import { TagPickerModal } from '@/components/tag-picker-modal';
 import { TimerOrb } from '@/components/timer-orb';
 import { TimerSettingsModal } from '@/components/timer-settings-modal';
 import { TEMPO_COLORS, TEMPO_FONTS } from '@/constants/moods';
+import { useAmbientAudio } from '@/context/ambient-audio-context';
 import { useMood } from '@/context/mood-context';
 import { useTags } from '@/context/tag-context';
 import { getPhaseLabel, useTimer } from '@/context/timer-context';
@@ -41,6 +45,7 @@ const GESTURE_CHANGE_MOOD = 3;
 export default function HomeScreen() {
   const { mood, moodIndex, nextMood } = useMood();
   const { selectedTag } = useTags();
+  const { enabled: audioEnabled, isPlaying: isAudioPlaying } = useAmbientAudio();
   const {
     settings,
     phase,
@@ -49,14 +54,17 @@ export default function HomeScreen() {
     totalDurationMs,
     formattedTime,
     completedFocusInCycle,
+    activeAlarm,
     start,
     pause,
     resume,
     stop,
+    dismissAlarm,
   } = useTimer();
   const { width, height } = useWindowDimensions();
   const [isTagPickerOpen, setIsTagPickerOpen] = useState(false);
   const [isTimerSettingsOpen, setIsTimerSettingsOpen] = useState(false);
+  const [isAudioModalOpen, setIsAudioModalOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [displayedMoodLabel, setDisplayedMoodLabel] = useState(mood.label);
   const isFirstMoodRender = useRef(true);
@@ -71,7 +79,8 @@ export default function HomeScreen() {
   const dragSpan = Math.max(width * 0.52, 165);
   const historyDragSpan = Math.max(width * 0.45, 150);
 
-  const isModalOpen = isTagPickerOpen || isTimerSettingsOpen;
+  const isModalOpen =
+    isTagPickerOpen || isTimerSettingsOpen || isAudioModalOpen || Boolean(activeAlarm);
 
   useEffect(() => {
     if (!isHistoryOpen) return;
@@ -126,16 +135,6 @@ export default function HomeScreen() {
       opacity: historyProgress.value,
     };
   });
-
-  const handleOrbPress = useCallback(() => {
-    if (status === 'idle') {
-      start();
-    } else if (status === 'running') {
-      pause();
-    } else {
-      resume();
-    }
-  }, [status, start, pause, resume]);
 
   const panGesture = useMemo(
     () =>
@@ -266,8 +265,8 @@ export default function HomeScreen() {
     ]
   );
 
-  const headerTopPadding = Math.round(height * 0.04);
-  const actionsBottomGap = Math.round(height * 0.045);
+  const headerTopPadding = Math.round(height * 0.048);
+  const actionsBottomGap = Math.round(height * 0.036);
   const bottomPadding = Math.round(height * 0.025);
 
   const countdownProgress =
@@ -276,10 +275,6 @@ export default function HomeScreen() {
       : Math.min(1, Math.max(0, 1 - remainingMs / totalDurationMs));
 
   const sessionStepText = `${completedFocusInCycle + 1}/${settings.sessionsBeforeLongBreak}`;
-  const phaseSummary =
-    phase === 'focus'
-      ? `${getPhaseLabel(phase)} · ${settings.focusMinutes}:${settings.shortBreakMinutes} · ${sessionStepText}`
-      : `${getPhaseLabel(phase)} · ${sessionStepText}`;
 
   const orbStatusLabel =
     status === 'running'
@@ -288,11 +283,11 @@ export default function HomeScreen() {
         : 'Resting'
       : status === 'paused'
         ? 'Paused'
-        : undefined;
+        : `${getPhaseLabel(phase)} · ${settings.focusMinutes}:${settings.shortBreakMinutes}`;
 
   const footerHint =
     status === 'idle'
-      ? 'Slide right for history · Slide left for mood'
+      ? 'Tap circle to configure · Slide for mood or history'
       : `${selectedTag} · Session ${sessionStepText}`;
 
   return (
@@ -308,16 +303,6 @@ export default function HomeScreen() {
                 <View style={[styles.moodDot, { backgroundColor: mood.orb }]} />
                 <Text style={styles.moodLabel}>{displayedMoodLabel}</Text>
               </Animated.View>
-
-              <Pressable
-                onPress={() => setIsTimerSettingsOpen(true)}
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel={`Timer settings: ${phaseSummary}`}
-                style={({ pressed }) => [styles.phasePill, pressed && styles.pressed]}>
-                <ClockSlidersIcon size={13} color={TEMPO_COLORS.ink} />
-                <Text style={styles.phasePillText}>{phaseSummary}</Text>
-              </Pressable>
             </View>
 
             <View style={styles.orbSection}>
@@ -329,8 +314,36 @@ export default function HomeScreen() {
                 isActive={status !== 'idle'}
                 pulsing={status === 'running'}
                 statusLabel={orbStatusLabel}
-                onPress={handleOrbPress}
+                onPress={() => setIsTimerSettingsOpen(true)}
               />
+
+              <Pressable
+                onPress={() => setIsAudioModalOpen(true)}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={`Ambient sound: ${audioEnabled ? mood.ambientLabel : 'Muted'}`}
+                style={({ pressed }) => [
+                  styles.soundPill,
+                  isAudioPlaying && styles.soundPillActive,
+                  pressed && styles.pressed,
+                ]}>
+                {audioEnabled ? (
+                  <VolumeOnIcon
+                    size={15}
+                    color={isAudioPlaying ? TEMPO_COLORS.background : TEMPO_COLORS.ink}
+                  />
+                ) : (
+                  <VolumeOffIcon size={15} color="#86857E" />
+                )}
+                <Text
+                  style={[
+                    styles.soundPillText,
+                    isAudioPlaying && styles.soundPillTextActive,
+                    !audioEnabled && styles.soundPillTextMuted,
+                  ]}>
+                  {audioEnabled ? mood.ambientLabel : `${mood.ambientLabel} · Off`}
+                </Text>
+              </Pressable>
             </View>
 
             <View style={[styles.footer, { paddingBottom: bottomPadding }]}>
@@ -398,6 +411,17 @@ export default function HomeScreen() {
           visible={isTimerSettingsOpen}
           onClose={() => setIsTimerSettingsOpen(false)}
         />
+
+        <AmbientAudioModal
+          visible={isAudioModalOpen}
+          onClose={() => setIsAudioModalOpen(false)}
+        />
+
+        <AlarmOverlay
+          alarm={activeAlarm}
+          mood={mood}
+          onDismiss={dismissAlarm}
+        />
       </View>
     </GestureDetector>
   );
@@ -420,6 +444,45 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: 'center',
+  },
+  soundPill: {
+    marginTop: 28,
+    marginBottom: 4,
+    minHeight: 38,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#F3EFE6',
+    borderWidth: 1,
+    borderColor: 'rgba(30, 30, 28, 0.16)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    shadowColor: '#171716',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  soundPillActive: {
+    backgroundColor: TEMPO_COLORS.ink,
+    borderColor: TEMPO_COLORS.ink,
+  },
+  soundPillText: {
+    fontFamily: TEMPO_FONTS.sansMedium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: TEMPO_COLORS.ink,
+  },
+  soundPillTextActive: {
+    color: TEMPO_COLORS.background,
+  },
+  soundPillTextMuted: {
+    color: '#86857E',
+  },
+  pressed: {
+    opacity: 0.65,
   },
   title: {
     fontFamily: TEMPO_FONTS.serifRegular,
@@ -454,30 +517,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
     color: '#5C5C57',
   },
-  phasePill: {
-    marginTop: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: '#F3EFE6',
-    borderWidth: 1,
-    borderColor: 'rgba(30, 30, 28, 0.16)',
-    shadowColor: '#171716',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  phasePillText: {
-    fontFamily: TEMPO_FONTS.sansMedium,
-    fontSize: 12,
-    lineHeight: 16,
-    color: TEMPO_COLORS.ink,
-    fontVariant: ['tabular-nums'],
-  },
   orbSection: {
     flex: 1,
     alignItems: 'center',
@@ -494,9 +533,6 @@ const styles = StyleSheet.create({
   },
   tagPillMaxWidth: {
     maxWidth: 180,
-  },
-  pressed: {
-    opacity: 0.72,
   },
   hint: {
     fontFamily: TEMPO_FONTS.sansRegular,

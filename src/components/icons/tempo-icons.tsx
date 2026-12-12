@@ -62,3 +62,67 @@ export function ClockSlidersIcon({ size = 14, color }: IconProps) {
     </Svg>
   );
 }
+
+export function VolumeOnIcon({ size = 18, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
+      <Path
+        d="M3.5 8.2H6.4L10.3 4.8V15.2L6.4 11.8H3.5C3.06 11.8 2.7 11.44 2.7 11V9C2.7 8.56 3.06 8.2 3.5 8.2Z"
+        stroke={color}
+        strokeWidth={1.6}
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M13.2 7.2C14.1 8.1 14.5 9.05 14.5 10C14.5 10.95 14.1 11.9 13.2 12.8"
+        stroke={color}
+        strokeWidth={1.6}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M15.4 5.2C16.8 6.6 17.4 8.3 17.4 10C17.4 11.7 16.8 13.4 15.4 14.8"
+        stroke={color}
+        strokeWidth={1.6}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function VolumeOffIcon({ size = 18, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
+      <Path
+        d="M3.5 8.2H6.4L10.3 4.8V15.2L6.4 11.8H3.5C3.06 11.8 2.7 11.44 2.7 11V9C2.7 8.56 3.06 8.2 3.5 8.2Z"
+        stroke={color}
+        strokeWidth={1.6}
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M13.4 7.8L17.2 12.2M17.2 7.8L13.4 12.2"
+        stroke={color}
+        strokeWidth={1.6}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function BellIcon({ size = 34, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M18 8.5A6 6 0 0 0 6 8.5C6 15 3.5 16.8 3.5 16.8H20.5C20.5 16.8 18 15 18 8.5Z"
+        stroke={color}
+        strokeWidth={1.9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M10.2 20A2 2 0 0 0 13.8 20"
+        stroke={color}
+        strokeWidth={1.9}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}

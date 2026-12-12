@@ -97,6 +97,14 @@ export function getPhaseLabel(phase: TimerPhase): string {
   return 'Long Break';
 }
 
+export interface AlarmEvent {
+  id: string;
+  completedPhase: TimerPhase;
+  nextPhase: TimerPhase;
+  completedMinutes: number;
+  tag: string;
+}
+
 interface TimerContextValue {
   settings: PomodoroSettings;
   phase: TimerPhase;
@@ -105,12 +113,14 @@ interface TimerContextValue {
   totalDurationMs: number;
   formattedTime: string;
   completedFocusInCycle: number;
+  activeAlarm: AlarmEvent | null;
   start: () => void;
   pause: () => void;
   resume: () => void;
   stop: () => void;
   selectPhase: (nextPhase: TimerPhase) => void;
   updateSettings: (nextSettings: PomodoroSettings, nextPhase?: TimerPhase) => void;
+  dismissAlarm: (action?: 'continue' | 'stop') => void;
 }
 
 const TimerContext = createContext<TimerContextValue | null>(null);
@@ -127,6 +137,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     getPhaseDurationMs('focus', DEFAULT_POMODORO_SETTINGS)
   );
   const [completedFocusInCycle, setCompletedFocusInCycle] = useState(0);
+  const [activeAlarm, setActiveAlarm] = useState<AlarmEvent | null>(null);
 
   const settingsRef = useRef(settings);
   const phaseRef = useRef(phase);
@@ -300,6 +311,13 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
             setPhase('focus');
             setStatus('idle');
             setRemainingMs(getPhaseDurationMs('focus', currentSettings));
+            setActiveAlarm({
+              id: `${Date.now()}`,
+              completedPhase: 'focus',
+              nextPhase: 'focus',
+              completedMinutes: currentSettings.focusMinutes,
+              tag: tagRef.current,
+            });
             cancelScheduledNotification();
             triggerCompletionFeedback();
             return;
@@ -311,15 +329,33 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
           setPhase(nextBreakPhase);
           setStatus('running');
           setRemainingMs(nextBreakRemaining);
+          setActiveAlarm({
+            id: `${Date.now()}`,
+            completedPhase: 'focus',
+            nextPhase: nextBreakPhase,
+            completedMinutes: currentSettings.focusMinutes,
+            tag: tagRef.current,
+          });
           triggerCompletionFeedback();
           scheduleEndNotification(nextBreakPhase, nextBreakEnd);
         } else {
-          // Break ended: return cleanly to Focus ready state.
+          // Break ended: return cleanly to Focus ready state and trigger alarm.
+          const completedMinutes =
+            currentPhase === 'shortBreak'
+              ? currentSettings.shortBreakMinutes
+              : currentSettings.longBreakMinutes;
           endTimeMsRef.current = null;
           sessionStartedAtRef.current = null;
           setPhase('focus');
           setStatus('idle');
           setRemainingMs(getPhaseDurationMs('focus', currentSettings));
+          setActiveAlarm({
+            id: `${Date.now()}`,
+            completedPhase: currentPhase,
+            nextPhase: 'focus',
+            completedMinutes,
+            tag: tagRef.current,
+          });
           cancelScheduledNotification();
           triggerCompletionFeedback();
         }
@@ -363,6 +399,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
   const start = useCallback(() => {
     if (statusRef.current === 'running') return;
+    setActiveAlarm(null);
 
     const durationMs = getPhaseDurationMs(phaseRef.current, settingsRef.current);
     const now = Date.now();
@@ -411,6 +448,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   }, [remainingMs, scheduleEndNotification]);
 
   const stop = useCallback(() => {
+    setActiveAlarm(null);
     endTimeMsRef.current = null;
     sessionStartedAtRef.current = null;
     setStatus('idle');
@@ -424,6 +462,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
   const selectPhase = useCallback(
     (nextPhase: TimerPhase) => {
+      setActiveAlarm(null);
       endTimeMsRef.current = null;
       sessionStartedAtRef.current = null;
       setPhase(nextPhase);
@@ -449,6 +488,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
       setSettings(sanitized);
       settingsRef.current = sanitized;
+      setActiveAlarm(null);
       AsyncStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(sanitized)).catch(() => {});
 
       endTimeMsRef.current = null;
@@ -462,6 +502,25 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       cancelScheduledNotification();
     },
     [cancelScheduledNotification]
+  );
+
+  const dismissAlarm = useCallback(
+    (action: 'continue' | 'stop' = 'continue') => {
+      const currentAlarm = activeAlarm;
+      setActiveAlarm(null);
+
+      if (!currentAlarm) return;
+
+      if (action === 'stop') {
+        stop();
+        return;
+      }
+
+      if (currentAlarm.completedPhase !== 'focus' && statusRef.current === 'idle') {
+        start();
+      }
+    },
+    [activeAlarm, start, stop]
   );
 
   const totalDurationMs = useMemo(
@@ -480,12 +539,14 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       totalDurationMs,
       formattedTime,
       completedFocusInCycle,
+      activeAlarm,
       start,
       pause,
       resume,
       stop,
       selectPhase,
       updateSettings,
+      dismissAlarm,
     }),
     [
       settings,
@@ -495,12 +556,14 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       totalDurationMs,
       formattedTime,
       completedFocusInCycle,
+      activeAlarm,
       start,
       pause,
       resume,
       stop,
       selectPhase,
       updateSettings,
+      dismissAlarm,
     ]
   );
 

@@ -3,6 +3,7 @@ export type MoodId = 'happy' | 'calm' | 'hopeful' | 'cozy' | 'dreamy';
 export interface MoodTheme {
   id: MoodId;
   label: string;
+  ambientLabel: string;
   orbLight: string;
   orb: string;
   orbDeep: string;
@@ -12,6 +13,7 @@ export const MOODS: readonly MoodTheme[] = [
   {
     id: 'happy',
     label: 'Happy',
+    ambientLabel: 'Upbeat Lo-fi',
     orbLight: '#FFC567',
     orb: '#FDAE47',
     orbDeep: '#F39A2E',
@@ -19,6 +21,7 @@ export const MOODS: readonly MoodTheme[] = [
   {
     id: 'calm',
     label: 'Calm',
+    ambientLabel: 'Soft Rain',
     orbLight: '#8CC8FF',
     orb: '#5AAEF5',
     orbDeep: '#3A8DE0',
@@ -26,6 +29,7 @@ export const MOODS: readonly MoodTheme[] = [
   {
     id: 'hopeful',
     label: 'Hopeful',
+    ambientLabel: 'Morning Nature',
     orbLight: '#9BE3B0',
     orb: '#5FCB8A',
     orbDeep: '#3FAE6E',
@@ -33,6 +37,7 @@ export const MOODS: readonly MoodTheme[] = [
   {
     id: 'cozy',
     label: 'Cozy',
+    ambientLabel: 'Warm Lo-fi',
     orbLight: '#FFB3C1',
     orb: '#FF8FA8',
     orbDeep: '#EC6A89',
@@ -40,6 +45,7 @@ export const MOODS: readonly MoodTheme[] = [
   {
     id: 'dreamy',
     label: 'Dreamy',
+    ambientLabel: 'Ambient Pad',
     orbLight: '#C4B2FF',
     orb: '#A18BFA',
     orbDeep: '#8268E6',

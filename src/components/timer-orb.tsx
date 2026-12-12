@@ -8,7 +8,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
-  withSequence,
   withSpring,
   withTiming,
   type SharedValue,
@@ -37,12 +36,6 @@ interface MoodGradientLayerProps {
   orbSize: number;
   slideStep: SharedValue<number>;
 }
-
-const URGENCY_STAGES = {
-  green: { light: '#86EFAC', mid: '#22C55E', deep: '#15803D', ring: '#16A34A' },
-  amber: { light: '#FDE047', mid: '#F59E0B', deep: '#D97706', ring: '#D97706' },
-  red: { light: '#FB7185', mid: '#EF4444', deep: '#B91C1C', ring: '#DC2626' },
-} as const;
 
 function clamp01(value: number): number {
   'worklet';
@@ -165,8 +158,8 @@ function MoodGradientLayer({
 }
 
 /**
- * Dimensional timer orb with mood gradients, active green-to-red countdown transition,
- * progress arc ring, heartbeat pulse, and press-scale feedback.
+ * Dimensional timer orb keeping the selected mood palette from start to finish,
+ * with mood-colored progress arc ring, calm breathing pulse, and press-scale feedback.
  */
 export function TimerOrb({
   mood,
@@ -181,18 +174,21 @@ export function TimerOrb({
   const { width, height } = useWindowDimensions();
   const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active');
 
-  const outerSize = Math.round(Math.min(width * 0.78, height * 0.37, 326));
+  const outerSize = Math.round(Math.min(width * 0.76, height * 0.35, 316));
   const orbSize = Math.round(outerSize * 0.84);
   const timeFontSize = Math.round(orbSize * 0.195);
 
   const ringStroke = 3.5;
   const ringRadius = (outerSize - ringStroke) / 2;
   const ringCircumference = 2 * Math.PI * ringRadius;
+  // Keep expanded orb safely inside the outer ring's inner edge.
+  const maxSafeScale = (outerSize - ringStroke * 2 - 4) / orbSize;
+  const peakBeatScale = Math.min(1.12, maxSafeScale);
 
   const pulseScale = useSharedValue(1);
   const pressScale = useSharedValue(1);
   const activeMix = useSharedValue(isActive ? 1 : 0);
-  const urgency = useSharedValue(clamp01(progress));
+  const countdownProgress = useSharedValue(clamp01(progress));
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -203,35 +199,36 @@ export function TimerOrb({
 
   useEffect(() => {
     activeMix.value = withTiming(isActive ? 1 : 0, {
-      duration: 360,
+      duration: 320,
       easing: Easing.out(Easing.cubic),
     });
   }, [isActive, activeMix]);
 
   useEffect(() => {
-    urgency.value = withTiming(clamp01(progress), {
+    countdownProgress.value = withTiming(clamp01(progress), {
       duration: 240,
       easing: Easing.linear,
     });
-  }, [progress, urgency]);
+  }, [progress, countdownProgress]);
 
   useEffect(() => {
     if (pulsing && isAppActive) {
       pulseScale.value = withRepeat(
-        withSequence(
-          withTiming(1.03, { duration: 1000, easing: Easing.inOut(Easing.ease) }),
-          withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.ease) }),
-          withTiming(1.016, { duration: 800, easing: Easing.inOut(Easing.ease) }),
-          withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.ease) })
-        ),
+        withTiming(peakBeatScale, {
+          duration: 2100,
+          easing: Easing.inOut(Easing.sin),
+        }),
         -1,
-        false
+        true
       );
     } else {
       cancelAnimation(pulseScale);
-      pulseScale.value = withTiming(1, { duration: 240 });
+      pulseScale.value = withTiming(1, {
+        duration: 400,
+        easing: Easing.out(Easing.quad),
+      });
     }
-  }, [pulsing, isAppActive, pulseScale]);
+  }, [pulsing, isAppActive, pulseScale, peakBeatScale]);
 
   const orbAnimatedStyle = useAnimatedStyle(() => {
     'worklet';
@@ -254,39 +251,9 @@ export function TimerOrb({
     };
   });
 
-  const amberOverlayStyle = useAnimatedStyle(() => {
-    'worklet';
-    return {
-      opacity: clamp01((urgency.value - 0.15) / 0.42),
-    };
-  });
-
-  const redOverlayStyle = useAnimatedStyle(() => {
-    'worklet';
-    return {
-      opacity: clamp01((urgency.value - 0.55) / 0.4),
-    };
-  });
-
-  const lightTextStyle = useAnimatedStyle(() => {
-    'worklet';
-    const redAmount = clamp01((urgency.value - 0.58) / 0.25);
-    return {
-      opacity: activeMix.value * redAmount,
-    };
-  });
-
-  const darkTextStyle = useAnimatedStyle(() => {
-    'worklet';
-    const redAmount = clamp01((urgency.value - 0.58) / 0.25);
-    return {
-      opacity: 1 - activeMix.value * redAmount,
-    };
-  });
-
   const arcAnimatedProps = useAnimatedProps(() => {
     'worklet';
-    const remaining = 1 - urgency.value;
+    const remaining = 1 - countdownProgress.value;
     return {
       strokeDashoffset: ringCircumference * (1 - remaining),
     };
@@ -306,7 +273,7 @@ export function TimerOrb({
         }
       }}
       disabled={!onPress}
-      accessibilityRole="button"
+      accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={`Timer ${timeLabel}, mood ${mood.label}`}
       style={[
         styles.outerContainer,
@@ -329,7 +296,7 @@ export function TimerOrb({
         ]}
       />
 
-      {/* Active progress SVG arc ring (Green -> Amber -> Red) */}
+      {/* Active progress SVG arc ring in the mood's color */}
       <Animated.View
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, activeLayerStyle]}>
@@ -342,61 +309,20 @@ export function TimerOrb({
             strokeWidth={ringStroke}
             fill="none"
           />
+          <AnimatedCircle
+            cx={outerSize / 2}
+            cy={outerSize / 2}
+            r={ringRadius}
+            stroke={mood.orbDeep}
+            strokeWidth={ringStroke}
+            strokeLinecap="round"
+            strokeDasharray={ringCircumference}
+            animatedProps={arcAnimatedProps}
+            rotation={-90}
+            origin={`${outerSize / 2}, ${outerSize / 2}`}
+            fill="none"
+          />
         </Svg>
-
-        <View style={StyleSheet.absoluteFill}>
-          <Svg width={outerSize} height={outerSize}>
-            <AnimatedCircle
-              cx={outerSize / 2}
-              cy={outerSize / 2}
-              r={ringRadius}
-              stroke={URGENCY_STAGES.green.ring}
-              strokeWidth={ringStroke}
-              strokeLinecap="round"
-              strokeDasharray={ringCircumference}
-              animatedProps={arcAnimatedProps}
-              rotation={-90}
-              origin={`${outerSize / 2}, ${outerSize / 2}`}
-              fill="none"
-            />
-          </Svg>
-        </View>
-
-        <Animated.View style={[StyleSheet.absoluteFill, amberOverlayStyle]}>
-          <Svg width={outerSize} height={outerSize}>
-            <AnimatedCircle
-              cx={outerSize / 2}
-              cy={outerSize / 2}
-              r={ringRadius}
-              stroke={URGENCY_STAGES.amber.ring}
-              strokeWidth={ringStroke}
-              strokeLinecap="round"
-              strokeDasharray={ringCircumference}
-              animatedProps={arcAnimatedProps}
-              rotation={-90}
-              origin={`${outerSize / 2}, ${outerSize / 2}`}
-              fill="none"
-            />
-          </Svg>
-        </Animated.View>
-
-        <Animated.View style={[StyleSheet.absoluteFill, redOverlayStyle]}>
-          <Svg width={outerSize} height={outerSize}>
-            <AnimatedCircle
-              cx={outerSize / 2}
-              cy={outerSize / 2}
-              r={ringRadius}
-              stroke={URGENCY_STAGES.red.ring}
-              strokeWidth={ringStroke}
-              strokeLinecap="round"
-              strokeDasharray={ringCircumference}
-              animatedProps={arcAnimatedProps}
-              rotation={-90}
-              origin={`${outerSize / 2}, ${outerSize / 2}`}
-              fill="none"
-            />
-          </Svg>
-        </Animated.View>
       </Animated.View>
 
       {/* Dimensional pulsing orb */}
@@ -419,7 +345,6 @@ export function TimerOrb({
               borderRadius: orbSize / 2,
             },
           ]}>
-          {/* Idle mood gradients */}
           {MOODS.map((item, index) => (
             <MoodGradientLayer
               key={item.id}
@@ -430,49 +355,6 @@ export function TimerOrb({
               slideStep={slideStep}
             />
           ))}
-
-          {/* Active countdown gradients: Green -> Amber -> Deep Red */}
-          <Animated.View style={[StyleSheet.absoluteFill, styles.urgencyContainer, activeLayerStyle]}>
-            <LinearGradient
-              colors={[
-                URGENCY_STAGES.green.light,
-                URGENCY_STAGES.green.mid,
-                URGENCY_STAGES.green.deep,
-              ]}
-              locations={[0, 0.5, 1]}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
-
-            <Animated.View style={[StyleSheet.absoluteFill, amberOverlayStyle]}>
-              <LinearGradient
-                colors={[
-                  URGENCY_STAGES.amber.light,
-                  URGENCY_STAGES.amber.mid,
-                  URGENCY_STAGES.amber.deep,
-                ]}
-                locations={[0, 0.5, 1]}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
-            </Animated.View>
-
-            <Animated.View style={[StyleSheet.absoluteFill, redOverlayStyle]}>
-              <LinearGradient
-                colors={[
-                  URGENCY_STAGES.red.light,
-                  URGENCY_STAGES.red.mid,
-                  URGENCY_STAGES.red.deep,
-                ]}
-                locations={[0, 0.5, 1]}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
-            </Animated.View>
-          </Animated.View>
 
           {/* Subtle spherical depth highlight */}
           <LinearGradient
@@ -492,51 +374,18 @@ export function TimerOrb({
 
       {/* Stationary high-contrast time & status overlay */}
       <View style={[StyleSheet.absoluteFill, styles.timeContainer]} pointerEvents="none">
-        <View style={styles.digitsStack}>
-          <Animated.Text
-            style={[
-              styles.timeText,
-              {
-                fontSize: timeFontSize,
-                lineHeight: Math.round(timeFontSize * 1.15),
-                color: TEMPO_COLORS.ink,
-              },
-              darkTextStyle,
-            ]}>
-            {timeLabel}
-          </Animated.Text>
+        <Text
+          style={[
+            styles.timeText,
+            {
+              fontSize: timeFontSize,
+              lineHeight: Math.round(timeFontSize * 1.15),
+            },
+          ]}>
+          {timeLabel}
+        </Text>
 
-          <Animated.Text
-            style={[
-              styles.timeText,
-              styles.timeTextOverlay,
-              {
-                fontSize: timeFontSize,
-                lineHeight: Math.round(timeFontSize * 1.15),
-                color: TEMPO_COLORS.background,
-              },
-              lightTextStyle,
-            ]}>
-            {timeLabel}
-          </Animated.Text>
-        </View>
-
-        {statusLabel ? (
-          <View style={styles.statusStack}>
-            <Animated.Text style={[styles.statusText, { color: TEMPO_COLORS.ink }, darkTextStyle]}>
-              {statusLabel}
-            </Animated.Text>
-            <Animated.Text
-              style={[
-                styles.statusText,
-                styles.statusTextOverlay,
-                { color: TEMPO_COLORS.background },
-                lightTextStyle,
-              ]}>
-              {statusLabel}
-            </Animated.Text>
-          </View>
-        ) : null}
+        {statusLabel ? <Text style={styles.statusText}>{statusLabel}</Text> : null}
       </View>
     </Pressable>
   );
@@ -573,9 +422,6 @@ const styles = StyleSheet.create({
     top: 0,
     zIndex: 3,
   },
-  urgencyContainer: {
-    zIndex: 4,
-  },
   glossLayer: {
     zIndex: 5,
   },
@@ -584,31 +430,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  digitsStack: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   timeText: {
     fontFamily: TEMPO_FONTS.serifRegular,
+    color: TEMPO_COLORS.ink,
     fontVariant: ['tabular-nums'],
     letterSpacing: -0.5,
   },
-  timeTextOverlay: {
-    position: 'absolute',
-  },
-  statusStack: {
-    marginTop: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   statusText: {
+    marginTop: 4,
     fontFamily: TEMPO_FONTS.sansMedium,
     fontSize: 11,
     letterSpacing: 1.4,
     textTransform: 'uppercase',
+    color: TEMPO_COLORS.ink,
     opacity: 0.72,
-  },
-  statusTextOverlay: {
-    position: 'absolute',
   },
 });
