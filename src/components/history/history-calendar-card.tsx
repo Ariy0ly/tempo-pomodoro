@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -148,21 +147,13 @@ export function HistoryCalendarCard({
                     accessibilityLabel={`${MONTH_NAMES[month]} ${dayNumber}${moodTheme ? `, ${moodTheme.label}` : ''}`}
                     style={({ pressed }) => [
                       styles.dayCircle,
+                      {
+                        backgroundColor: moodTheme ? moodTheme.orb : '#FFFFFF',
+                      },
                       isSelected && styles.dayCircleSelected,
                       pressed && styles.pressed,
-                    ]}>
-                    {moodTheme ? (
-                      <LinearGradient
-                        colors={[moodTheme.orbLight, moodTheme.orb, moodTheme.orbDeep]}
-                        locations={[0, 0.5, 1]}
-                        start={{ x: 0.5, y: 0 }}
-                        end={{ x: 0.5, y: 1 }}
-                        style={StyleSheet.absoluteFill}
-                      />
-                    ) : (
-                      <View style={styles.emptyCircleFill} />
-                    )}
-                  </Pressable>
+                    ]}
+                  />
                 </View>
               );
             })}
@@ -247,10 +238,6 @@ const styles = StyleSheet.create({
   dayCircleSelected: {
     borderWidth: 1.5,
     borderColor: TEMPO_COLORS.ink,
-  },
-  emptyCircleFill: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: '#FFFFFF',
   },
   pressed: {
     opacity: 0.7,

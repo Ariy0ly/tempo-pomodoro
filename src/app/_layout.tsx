@@ -12,6 +12,7 @@ import { TEMPO_COLORS } from '@/constants/moods';
 import { MoodProvider } from '@/context/mood-context';
 import { SessionProvider } from '@/context/session-context';
 import { TagProvider } from '@/context/tag-context';
+import { TimerProvider } from '@/context/timer-context';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -40,15 +41,17 @@ export default function RootLayout() {
         <MoodProvider>
           <TagProvider>
             <SessionProvider>
-              <StatusBar style="dark" />
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: TEMPO_COLORS.background },
-                }}>
-                <Stack.Screen name="index" />
-                <Stack.Screen name="history" options={{ animation: 'slide_from_left' }} />
-              </Stack>
+              <TimerProvider>
+                <StatusBar style="dark" />
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: TEMPO_COLORS.background },
+                  }}>
+                  <Stack.Screen name="index" />
+                  <Stack.Screen name="history" options={{ animation: 'slide_from_left' }} />
+                </Stack>
+              </TimerProvider>
             </SessionProvider>
           </TagProvider>
         </MoodProvider>

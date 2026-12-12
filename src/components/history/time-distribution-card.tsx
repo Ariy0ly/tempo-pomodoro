@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
@@ -59,15 +58,12 @@ export function TimeDistributionCard({
               return (
                 <View key={slot.hour} style={styles.barSlot}>
                   {barHeight > 0 && moodTheme ? (
-                    <View style={[styles.barContainer, { height: barHeight }]}>
-                      <LinearGradient
-                        colors={[moodTheme.orbLight, moodTheme.orb, moodTheme.orbDeep]}
-                        locations={[0, 0.5, 1]}
-                        start={{ x: 0.5, y: 0 }}
-                        end={{ x: 0.5, y: 1 }}
-                        style={StyleSheet.absoluteFill}
-                      />
-                    </View>
+                    <View
+                      style={[
+                        styles.barContainer,
+                        { height: barHeight, backgroundColor: moodTheme.orb },
+                      ]}
+                    />
                   ) : null}
                 </View>
               );

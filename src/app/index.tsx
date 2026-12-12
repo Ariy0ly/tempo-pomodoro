@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
-  cancelAnimation,
   Easing,
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -12,16 +12,26 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { ActionPill } from '@/components/action-pill';
 import { HistoryView } from '@/components/history/history-view';
+import {
+  ClockSlidersIcon,
+  PauseIcon,
+  PlayIcon,
+  StopIcon,
+  TagIcon,
+} from '@/components/icons/tempo-icons';
 import { TagPickerModal } from '@/components/tag-picker-modal';
 import { TimerOrb } from '@/components/timer-orb';
+import { TimerSettingsModal } from '@/components/timer-settings-modal';
 import { TEMPO_COLORS, TEMPO_FONTS } from '@/constants/moods';
 import { useMood } from '@/context/mood-context';
 import { useTags } from '@/context/tag-context';
+import { getPhaseLabel, useTimer } from '@/context/timer-context';
 
 const MOOD_SWIPE_DISTANCE = 40;
 const MOOD_SWIPE_VELOCITY = 320;
-const FADE_DURATION_MS = 220;
+const FADE_DURATION_MS = 130;
 
 const GESTURE_NONE = 0;
 const GESTURE_OPEN_HISTORY = 1;
@@ -31,8 +41,22 @@ const GESTURE_CHANGE_MOOD = 3;
 export default function HomeScreen() {
   const { mood, moodIndex, nextMood } = useMood();
   const { selectedTag } = useTags();
+  const {
+    settings,
+    phase,
+    status,
+    remainingMs,
+    totalDurationMs,
+    formattedTime,
+    completedFocusInCycle,
+    start,
+    pause,
+    resume,
+    stop,
+  } = useTimer();
   const { width, height } = useWindowDimensions();
   const [isTagPickerOpen, setIsTagPickerOpen] = useState(false);
+  const [isTimerSettingsOpen, setIsTimerSettingsOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [displayedMoodLabel, setDisplayedMoodLabel] = useState(mood.label);
   const isFirstMoodRender = useRef(true);
@@ -46,6 +70,8 @@ export default function HomeScreen() {
   const gestureMode = useSharedValue(GESTURE_NONE);
   const dragSpan = Math.max(width * 0.52, 165);
   const historyDragSpan = Math.max(width * 0.45, 150);
+
+  const isModalOpen = isTagPickerOpen || isTimerSettingsOpen;
 
   useEffect(() => {
     if (!isHistoryOpen) return;
@@ -94,25 +120,27 @@ export default function HomeScreen() {
     };
   });
 
-  const homeFadeStyle = useAnimatedStyle(() => {
-    'worklet';
-    return {
-      opacity: 1 - historyProgress.value,
-    };
-  });
-
   const historyPanelStyle = useAnimatedStyle(() => {
     'worklet';
     return {
       opacity: historyProgress.value,
-      transform: [{ translateX: (historyProgress.value - 1) * 16 }],
     };
   });
+
+  const handleOrbPress = useCallback(() => {
+    if (status === 'idle') {
+      start();
+    } else if (status === 'running') {
+      pause();
+    } else {
+      resume();
+    }
+  }, [status, start, pause, resume]);
 
   const panGesture = useMemo(
     () =>
       Gesture.Pan()
-        .enabled(!isTagPickerOpen)
+        .enabled(!isModalOpen)
         .activeOffsetX([-14, 14])
         .failOffsetY([-12, 12])
         .onBegin(() => {
@@ -159,7 +187,7 @@ export default function HomeScreen() {
               historyProgress.value > 0.25 || event.velocityX > 420;
             const target = shouldOpen ? 1 : 0;
             const duration = Math.max(
-              80,
+              45,
               Math.round(FADE_DURATION_MS * Math.abs(target - historyProgress.value))
             );
             isHistoryOpenValue.value = target;
@@ -176,7 +204,7 @@ export default function HomeScreen() {
               historyProgress.value < 0.75 || event.velocityX < -420;
             const target = shouldClose ? 0 : 1;
             const duration = Math.max(
-              80,
+              45,
               Math.round(FADE_DURATION_MS * Math.abs(target - historyProgress.value))
             );
             isHistoryOpenValue.value = target;
@@ -231,56 +259,132 @@ export default function HomeScreen() {
       historyDragSpan,
       historyProgress,
       isHistoryOpenValue,
-      isTagPickerOpen,
+      isModalOpen,
       nextMood,
       settledStep,
       slideStep,
     ]
   );
 
-  const headerTopPadding = Math.round(height * 0.055);
-  const tagBottomGap = Math.round(height * 0.075);
+  const headerTopPadding = Math.round(height * 0.04);
+  const actionsBottomGap = Math.round(height * 0.045);
   const bottomPadding = Math.round(height * 0.025);
+
+  const countdownProgress =
+    status === 'idle' || totalDurationMs <= 0
+      ? 0
+      : Math.min(1, Math.max(0, 1 - remainingMs / totalDurationMs));
+
+  const sessionStepText = `${completedFocusInCycle + 1}/${settings.sessionsBeforeLongBreak}`;
+  const phaseSummary =
+    phase === 'focus'
+      ? `${getPhaseLabel(phase)} · ${settings.focusMinutes}:${settings.shortBreakMinutes} · ${sessionStepText}`
+      : `${getPhaseLabel(phase)} · ${sessionStepText}`;
+
+  const orbStatusLabel =
+    status === 'running'
+      ? phase === 'focus'
+        ? 'Focusing'
+        : 'Resting'
+      : status === 'paused'
+        ? 'Paused'
+        : undefined;
+
+  const footerHint =
+    status === 'idle'
+      ? 'Slide right for history · Slide left for mood'
+      : `${selectedTag} · Session ${sessionStepText}`;
 
   return (
     <GestureDetector gesture={panGesture}>
       <View style={styles.screenRoot}>
-        <Animated.View style={[styles.homeLayer, homeFadeStyle]}>
+        <View style={styles.homeLayer}>
           <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
             <View style={[styles.header, { paddingTop: headerTopPadding }]}>
               <Text style={styles.title}>Tempo</Text>
               <Text style={styles.subtitle}>Steady is enough. No need to hurry.</Text>
-              <Animated.Text style={[styles.moodLabel, moodLabelAnimatedStyle]}>
-                {displayedMoodLabel}
-              </Animated.Text>
+
+              <Animated.View style={[styles.moodRow, moodLabelAnimatedStyle]}>
+                <View style={[styles.moodDot, { backgroundColor: mood.orb }]} />
+                <Text style={styles.moodLabel}>{displayedMoodLabel}</Text>
+              </Animated.View>
+
+              <Pressable
+                onPress={() => setIsTimerSettingsOpen(true)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={`Timer settings: ${phaseSummary}`}
+                style={({ pressed }) => [styles.phasePill, pressed && styles.pressed]}>
+                <ClockSlidersIcon size={13} color={TEMPO_COLORS.ink} />
+                <Text style={styles.phasePillText}>{phaseSummary}</Text>
+              </Pressable>
             </View>
 
             <View style={styles.orbSection}>
-              <TimerOrb mood={mood} timeLabel="00:00" slideStep={slideStep} />
+              <TimerOrb
+                mood={mood}
+                timeLabel={formattedTime}
+                slideStep={slideStep}
+                progress={countdownProgress}
+                isActive={status !== 'idle'}
+                pulsing={status === 'running'}
+                statusLabel={orbStatusLabel}
+                onPress={handleOrbPress}
+              />
             </View>
 
             <View style={[styles.footer, { paddingBottom: bottomPadding }]}>
-              <Pressable
-                onPress={() => setIsTagPickerOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel={`Session tag: ${selectedTag}. Tap to change or add tag`}
-                style={({ pressed }) => [
-                  styles.tagButton,
-                  { marginBottom: tagBottomGap },
-                  pressed && styles.pressed,
-                ]}>
-                <Text style={styles.tagLabel} numberOfLines={1}>
-                  {selectedTag}
-                </Text>
-              </Pressable>
+              {status === 'idle' ? (
+                <View style={[styles.controlsRow, { marginBottom: actionsBottomGap }]}>
+                  <ActionPill
+                    label={selectedTag}
+                    variant="surface"
+                    icon={<TagIcon size={15} color={TEMPO_COLORS.ink} />}
+                    accessibilityLabel={`Session tag: ${selectedTag}. Tap to change or add tag`}
+                    style={styles.tagPillMaxWidth}
+                    onPress={() => setIsTagPickerOpen(true)}
+                  />
+                  <ActionPill
+                    label="Start"
+                    variant="primary"
+                    icon={<PlayIcon size={15} color={TEMPO_COLORS.background} />}
+                    accessibilityLabel="Start timer"
+                    onPress={start}
+                  />
+                </View>
+              ) : (
+                <View style={[styles.controlsRow, { marginBottom: actionsBottomGap }]}>
+                  <ActionPill
+                    label={status === 'running' ? 'Pause' : 'Resume'}
+                    variant={status === 'running' ? 'primary' : 'resume'}
+                    icon={
+                      status === 'running' ? (
+                        <PauseIcon size={15} color={TEMPO_COLORS.background} />
+                      ) : (
+                        <PlayIcon size={15} color="#FFFDF6" />
+                      )
+                    }
+                    accessibilityLabel={status === 'running' ? 'Pause timer' : 'Resume timer'}
+                    onPress={status === 'running' ? pause : resume}
+                  />
+                  <ActionPill
+                    label="Stop"
+                    variant="danger"
+                    icon={<StopIcon size={14} color="#DC2626" />}
+                    accessibilityLabel="Stop timer"
+                    onPress={stop}
+                  />
+                </View>
+              )}
 
-              <Text style={styles.hint}>Slide to right for change mood</Text>
+              <Text style={styles.hint}>{footerHint}</Text>
             </View>
           </SafeAreaView>
-        </Animated.View>
+        </View>
 
         <Animated.View
           pointerEvents={isHistoryOpen ? 'auto' : 'none'}
+          renderToHardwareTextureAndroid
           style={[StyleSheet.absoluteFill, styles.historyPanel, historyPanelStyle]}>
           <HistoryView />
         </Animated.View>
@@ -288,6 +392,11 @@ export default function HomeScreen() {
         <TagPickerModal
           visible={isTagPickerOpen}
           onClose={() => setIsTagPickerOpen(false)}
+        />
+
+        <TimerSettingsModal
+          visible={isTimerSettingsOpen}
+          onClose={() => setIsTimerSettingsOpen(false)}
         />
       </View>
     </GestureDetector>
@@ -325,7 +434,18 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: TEMPO_COLORS.ink,
     textAlign: 'center',
-    marginTop: 10,
+    marginTop: 8,
+  },
+  moodRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 14,
+  },
+  moodDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   moodLabel: {
     fontFamily: TEMPO_FONTS.sansMedium,
@@ -333,8 +453,30 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     letterSpacing: 0.4,
     color: '#5C5C57',
-    textAlign: 'center',
-    marginTop: 20,
+  },
+  phasePill: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: '#F3EFE6',
+    borderWidth: 1,
+    borderColor: 'rgba(30, 30, 28, 0.16)',
+    shadowColor: '#171716',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  phasePillText: {
+    fontFamily: TEMPO_FONTS.sansMedium,
+    fontSize: 12,
+    lineHeight: 16,
+    color: TEMPO_COLORS.ink,
+    fontVariant: ['tabular-nums'],
   },
   orbSection: {
     flex: 1,
@@ -344,32 +486,23 @@ const styles = StyleSheet.create({
   footer: {
     alignItems: 'center',
   },
-  tagButton: {
-    minHeight: 48,
-    minWidth: 108,
-    maxWidth: 260,
-    paddingHorizontal: 24,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: TEMPO_COLORS.border,
-    backgroundColor: 'transparent',
+  controlsRow: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 12,
   },
-  tagLabel: {
-    fontFamily: TEMPO_FONTS.sansRegular,
-    fontSize: 15,
-    lineHeight: 20,
-    color: TEMPO_COLORS.ink,
+  tagPillMaxWidth: {
+    maxWidth: 180,
   },
   pressed: {
-    opacity: 0.65,
+    opacity: 0.72,
   },
   hint: {
     fontFamily: TEMPO_FONTS.sansRegular,
     fontSize: 13,
     lineHeight: 18,
-    color: TEMPO_COLORS.ink,
+    color: '#6B6A64',
     textAlign: 'center',
   },
   historyPanel: {
