@@ -190,16 +190,8 @@ export function AlarmOverlay({ alarm, mood, onDismiss }: AlarmOverlayProps) {
       : 'Short Break Over';
 
   const descriptionText = isFocusCompleted
-    ? `You finished ${alarm.completedMinutes} minutes of ${alarm.tag}. Take a ${
-        alarm.nextPhase === 'longBreak' ? 'long' : 'short'
-      } rest and let your mind settle.`
-    : `Your ${alarm.completedMinutes}-minute rest has ended. Ready for the next focus session?`;
-
-  const primaryLabel = isFocusCompleted
-    ? `Continue ${getPhaseLabel(alarm.nextPhase)}`
-    : 'Start Focus';
-
-  const secondaryLabel = isFocusCompleted ? 'Stop Session' : 'Dismiss';
+    ? `You finished ${alarm.completedMinutes} minutes of ${alarm.tag}. Take a gentle breath and rest.`
+    : `Your ${alarm.completedMinutes}-minute rest has ended.`;
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, styles.root, containerStyle]}>
@@ -233,20 +225,32 @@ export function AlarmOverlay({ alarm, mood, onDismiss }: AlarmOverlayProps) {
         </View>
 
         <View style={styles.actionsBlock}>
-          <ActionPill
-            label={primaryLabel}
-            variant="primary"
-            icon={<PlayIcon size={15} color={TEMPO_COLORS.background} />}
-            style={styles.fullPill}
-            onPress={() => onDismiss('continue')}
-          />
-          <ActionPill
-            label={secondaryLabel}
-            variant="surface"
-            icon={<StopIcon size={14} color={TEMPO_COLORS.ink} />}
-            style={styles.fullPill}
-            onPress={() => onDismiss('stop')}
-          />
+          {isFocusCompleted ? (
+            <>
+              <ActionPill
+                label={`Continue ${getPhaseLabel(alarm.nextPhase)}`}
+                variant="primary"
+                icon={<PlayIcon size={15} color={TEMPO_COLORS.background} />}
+                style={styles.fullPill}
+                onPress={() => onDismiss('continue')}
+              />
+              <ActionPill
+                label="Stop Session"
+                variant="surface"
+                icon={<StopIcon size={14} color={TEMPO_COLORS.ink} />}
+                style={styles.fullPill}
+                onPress={() => onDismiss('stop')}
+              />
+            </>
+          ) : (
+            <ActionPill
+              label="Done"
+              variant="primary"
+              icon={<StopIcon size={14} color={TEMPO_COLORS.background} />}
+              style={styles.fullPill}
+              onPress={() => onDismiss('stop')}
+            />
+          )}
         </View>
       </SafeAreaView>
     </Animated.View>

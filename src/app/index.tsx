@@ -79,6 +79,7 @@ export default function HomeScreen() {
   const dragSpan = Math.max(width * 0.52, 165);
   const historyDragSpan = Math.max(width * 0.45, 150);
 
+  const isTimerActive = status !== 'idle';
   const isModalOpen =
     isTagPickerOpen || isTimerSettingsOpen || isAudioModalOpen || Boolean(activeAlarm);
 
@@ -139,7 +140,7 @@ export default function HomeScreen() {
   const panGesture = useMemo(
     () =>
       Gesture.Pan()
-        .enabled(!isModalOpen)
+        .enabled(!isModalOpen && !isTimerActive)
         .activeOffsetX([-14, 14])
         .failOffsetY([-12, 12])
         .onBegin(() => {
@@ -259,6 +260,7 @@ export default function HomeScreen() {
       historyProgress,
       isHistoryOpenValue,
       isModalOpen,
+      isTimerActive,
       nextMood,
       settledStep,
       slideStep,
@@ -314,7 +316,7 @@ export default function HomeScreen() {
                 isActive={status !== 'idle'}
                 pulsing={status === 'running'}
                 statusLabel={orbStatusLabel}
-                onPress={() => setIsTimerSettingsOpen(true)}
+                onPress={status === 'running' ? undefined : () => setIsTimerSettingsOpen(true)}
               />
 
               <Pressable

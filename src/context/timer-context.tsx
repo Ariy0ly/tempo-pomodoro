@@ -300,10 +300,11 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
           const nextCycleCount = isLongBreak ? 0 : nextCount;
           const nextBreakPhase: TimerPhase = isLongBreak ? 'longBreak' : 'shortBreak';
 
-          // Prepare the break but keep it idle: the countdown only starts when
-          // the user acknowledges the alarm, so no break time is lost while
-          // the alarm overlay is visible.
+          // Focus finished: prepare the rest phase in idle state and ask the user
+          // whether to continue to rest or stop the session.
           endTimeMsRef.current = null;
+          phaseRef.current = nextBreakPhase;
+          statusRef.current = 'idle';
           setCompletedFocusInCycle(nextCycleCount);
           setPhase(nextBreakPhase);
           setStatus('idle');
@@ -325,6 +326,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
               : currentSettings.longBreakMinutes;
           endTimeMsRef.current = null;
           sessionStartedAtRef.current = null;
+          phaseRef.current = 'focus';
+          statusRef.current = 'idle';
           setPhase('focus');
           setStatus('idle');
           setRemainingMs(getPhaseDurationMs('focus', currentSettings));
@@ -484,20 +487,21 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   );
 
   const dismissAlarm = useCallback(
-    (action: 'continue' | 'stop' = 'continue') => {
+    (action: 'continue' | 'stop' = 'stop') => {
       const currentAlarm = activeAlarm;
       setActiveAlarm(null);
 
-      if (!currentAlarm) return;
-
-      if (action === 'stop') {
-        stop();
+      if (action === 'continue' && currentAlarm?.completedPhase === 'focus') {
+        phaseRef.current = currentAlarm.nextPhase;
+        setPhase(currentAlarm.nextPhase);
+        statusRef.current = 'idle';
+        start();
         return;
       }
 
-      // The completed phase prepares the next one in idle state; start it only
-      // now that the user has acknowledged the alarm by tapping continue.
-      start();
+      phaseRef.current = 'focus';
+      setPhase('focus');
+      stop();
     },
     [activeAlarm, start, stop]
   );

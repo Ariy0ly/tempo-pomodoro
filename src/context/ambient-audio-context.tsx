@@ -51,7 +51,8 @@ export function AmbientAudioProvider({ children }: { children: React.ReactNode }
   const [volume, setVolumeState] = useState(0.7);
   const [isPreviewing, setIsPreviewing] = useState(false);
 
-  const player = useAudioPlayer(MOOD_AUDIO_SOURCES[mood.id]);
+  const initialSourceRef = useRef<number>(MOOD_AUDIO_SOURCES[mood.id]);
+  const player = useAudioPlayer(initialSourceRef.current);
 
   const fadeIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const currentMoodIdRef = useRef<MoodId>(mood.id);
