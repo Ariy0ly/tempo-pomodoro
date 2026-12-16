@@ -41,7 +41,3 @@
 <p align="center">
   <img src="tagline.png" width="100%" alt="Your mood. Your Tempo." />
 </p>
-
-<p align="center">
-  <sub>Designed & developed by <a href="https://github.com/Ariy0ly">Ariyoly Christian Putra</a>.</sub>
-</p>
