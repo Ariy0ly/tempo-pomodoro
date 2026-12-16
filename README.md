@@ -35,11 +35,6 @@
   <strong>Features</strong>
 </p>
 
- 
-<p align="center">
-  <strong>Features</strong>
-</p>
-
 <ul>
   <li>Mood-based Focus</li>
   <li>Pomodoro Timer</li>
