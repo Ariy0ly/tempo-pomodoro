@@ -35,9 +35,17 @@
   <strong>Features</strong>
 </p>
 
+ 
 <p align="center">
-  Mood-based Focus · Pomodoro Timer · Ambient Sounds · Interactive Orb
+  <strong>Features</strong>
 </p>
+
+<ul>
+  <li>Mood-based Focus</li>
+  <li>Pomodoro Timer</li>
+  <li>Ambient Sounds</li>
+  <li>Interactive Orb</li>
+</ul>
 
 <br />
 
@@ -56,5 +64,5 @@
 </p>
 
 <p align="center">
-  <sub>Designed & developed by <a href="https://github.com/Ariy0ly">Ariyoly Christian Putra</a>.</sub>
+  <sub>Designed & developed by <a href="https://github.com/Ariy0ly"></sub>
 </p>
