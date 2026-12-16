@@ -4,7 +4,7 @@
 
 <p align="center">   <strong>Your mood. Your Tempo.</strong> </p>
 
-<p align="center">   Tempo is a mood-based Pomodoro timer that brings a more personal approach to productivity. Choose your mood, explore soothing soundscapes, and create a focus experience that moves at your own pace. </p>
+<p align="center">   Tempo is a mood-based Pomodoro timer that reimagines productivity through a more personal and mindful experience. Choose your mood, explore soothing soundscapes, and find a rhythm that works for you. Built as my first mobile app project through vibe coding, Tempo is an open-source project created to explore ideas, experiment with AI-assisted development, and turn creativity into something real. Feel free to explore the source code, learn from it, and contribute to the project. </p>
 
 <br />
 
