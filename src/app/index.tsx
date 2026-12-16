@@ -19,8 +19,8 @@ import { HistoryView } from '@/components/history/history-view';
 import {
   PauseIcon,
   PlayIcon,
+  SessionTagIcon,
   StopIcon,
-  TagIcon,
   VolumeOffIcon,
   VolumeOnIcon,
 } from '@/components/icons/tempo-icons';
@@ -44,7 +44,7 @@ const GESTURE_CHANGE_MOOD = 3;
 
 export default function HomeScreen() {
   const { mood, moodIndex, nextMood } = useMood();
-  const { selectedTag } = useTags();
+  const { selectedTag, getTagIcon } = useTags();
   const { enabled: audioEnabled, isPlaying: isAudioPlaying } = useAmbientAudio();
   const {
     settings,
@@ -354,7 +354,7 @@ export default function HomeScreen() {
                   <ActionPill
                     label={selectedTag}
                     variant="surface"
-                    icon={<TagIcon size={15} color={TEMPO_COLORS.ink} />}
+                    icon={<SessionTagIcon iconId={getTagIcon(selectedTag)} size={15} color={TEMPO_COLORS.ink} />}
                     accessibilityLabel={`Session tag: ${selectedTag}. Tap to change or add tag`}
                     style={styles.tagPillMaxWidth}
                     onPress={() => setIsTagPickerOpen(true)}

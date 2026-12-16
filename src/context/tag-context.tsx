@@ -1,10 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
+import type { TagIconId } from '@/components/icons/tempo-icons';
+
 const TAGS_STORAGE_KEY = '@tempo/activity-tags';
+const TAG_ICONS_STORAGE_KEY = '@tempo/activity-tag-icons';
 const SELECTED_TAG_STORAGE_KEY = '@tempo/selected-activity-tag';
 
 export const DEFAULT_TAG = 'Learning';
+const DEFAULT_TAG_ICONS: Record<string, TagIconId> = {
+  [DEFAULT_TAG]: 'book',
+};
 
 interface AddTagResult {
   ok: boolean;
@@ -14,9 +20,11 @@ interface AddTagResult {
 
 interface TagContextValue {
   tags: string[];
+  tagIcons: Record<string, TagIconId>;
   selectedTag: string;
+  getTagIcon: (tag: string) => TagIconId;
   selectTag: (tag: string) => void;
-  addTag: (rawName: string) => AddTagResult;
+  addTag: (rawName: string, iconId?: TagIconId) => AddTagResult;
   removeTag: (tag: string) => void;
 }
 
@@ -28,6 +36,7 @@ function normalizeTagName(raw: string): string {
 
 export function TagProvider({ children }: { children: React.ReactNode }) {
   const [tags, setTags] = useState<string[]>([DEFAULT_TAG]);
+  const [tagIcons, setTagIcons] = useState<Record<string, TagIconId>>(DEFAULT_TAG_ICONS);
   const [selectedTag, setSelectedTag] = useState<string>(DEFAULT_TAG);
 
   useEffect(() => {
@@ -35,8 +44,9 @@ export function TagProvider({ children }: { children: React.ReactNode }) {
 
     async function loadStoredTags() {
       try {
-        const [storedTagsRaw, storedSelected] = await Promise.all([
+        const [storedTagsRaw, storedIconsRaw, storedSelected] = await Promise.all([
           AsyncStorage.getItem(TAGS_STORAGE_KEY),
+          AsyncStorage.getItem(TAG_ICONS_STORAGE_KEY),
           AsyncStorage.getItem(SELECTED_TAG_STORAGE_KEY),
         ]);
 
@@ -58,7 +68,19 @@ export function TagProvider({ children }: { children: React.ReactNode }) {
           }
         }
 
+        let loadedIcons: Record<string, TagIconId> = { ...DEFAULT_TAG_ICONS };
+        if (storedIconsRaw) {
+          const parsedIcons: unknown = JSON.parse(storedIconsRaw);
+          if (parsedIcons && typeof parsedIcons === 'object' && !Array.isArray(parsedIcons)) {
+            loadedIcons = {
+              ...DEFAULT_TAG_ICONS,
+              ...(parsedIcons as Record<string, TagIconId>),
+            };
+          }
+        }
+
         setTags(loadedTags);
+        setTagIcons(loadedIcons);
 
         if (storedSelected && loadedTags.includes(storedSelected)) {
           setSelectedTag(storedSelected);
@@ -80,9 +102,18 @@ export function TagProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(TAGS_STORAGE_KEY, JSON.stringify(nextTags)).catch(() => {});
   }, []);
 
+  const persistTagIcons = useCallback((nextIcons: Record<string, TagIconId>) => {
+    AsyncStorage.setItem(TAG_ICONS_STORAGE_KEY, JSON.stringify(nextIcons)).catch(() => {});
+  }, []);
+
   const persistSelectedTag = useCallback((nextSelected: string) => {
     AsyncStorage.setItem(SELECTED_TAG_STORAGE_KEY, nextSelected).catch(() => {});
   }, []);
+
+  const getTagIcon = useCallback(
+    (tag: string): TagIconId => tagIcons[tag] ?? 'tag',
+    [tagIcons]
+  );
 
   const selectTag = useCallback(
     (tag: string) => {
@@ -93,7 +124,7 @@ export function TagProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addTag = useCallback(
-    (rawName: string): AddTagResult => {
+    (rawName: string, iconId: TagIconId = 'tag'): AddTagResult => {
       const cleaned = normalizeTagName(rawName);
       if (!cleaned) {
         return { ok: false, error: 'Please enter a tag name.' };
@@ -105,13 +136,19 @@ export function TagProvider({ children }: { children: React.ReactNode }) {
       }
 
       const nextTags = [...tags, cleaned];
+      const nextIcons: Record<string, TagIconId> = {
+        ...tagIcons,
+        [cleaned]: iconId,
+      };
       setTags(nextTags);
+      setTagIcons(nextIcons);
       setSelectedTag(cleaned);
       persistTags(nextTags);
+      persistTagIcons(nextIcons);
       persistSelectedTag(cleaned);
       return { ok: true, tag: cleaned };
     },
-    [tags, persistTags, persistSelectedTag]
+    [tags, tagIcons, persistTags, persistTagIcons, persistSelectedTag]
   );
 
   const removeTag = useCallback(
@@ -121,8 +158,13 @@ export function TagProvider({ children }: { children: React.ReactNode }) {
       }
 
       const nextTags = tags.filter((item) => item !== tagToRemove);
+      const nextIcons = { ...tagIcons };
+      delete nextIcons[tagToRemove];
+
       setTags(nextTags);
+      setTagIcons(nextIcons);
       persistTags(nextTags);
+      persistTagIcons(nextIcons);
 
       if (selectedTag === tagToRemove) {
         const fallback = nextTags[0] ?? DEFAULT_TAG;
@@ -130,18 +172,20 @@ export function TagProvider({ children }: { children: React.ReactNode }) {
         persistSelectedTag(fallback);
       }
     },
-    [tags, selectedTag, persistTags, persistSelectedTag]
+    [tags, tagIcons, selectedTag, persistTags, persistTagIcons, persistSelectedTag]
   );
 
   const value = useMemo<TagContextValue>(
     () => ({
       tags,
+      tagIcons,
       selectedTag,
+      getTagIcon,
       selectTag,
       addTag,
       removeTag,
     }),
-    [tags, selectedTag, selectTag, addTag, removeTag]
+    [tags, tagIcons, selectedTag, getTagIcon, selectTag, addTag, removeTag]
   );
 
   return <TagContext.Provider value={value}>{children}</TagContext.Provider>;

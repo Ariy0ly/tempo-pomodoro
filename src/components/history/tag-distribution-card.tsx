@@ -1,8 +1,10 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { SessionTagIcon } from '@/components/icons/tempo-icons';
 import { TEMPO_COLORS, TEMPO_FONTS } from '@/constants/moods';
 import type { SessionRecord } from '@/context/session-context';
+import { useTags } from '@/context/tag-context';
 import { getTagDistribution } from '@/utils/history-stats';
 
 interface TagDistributionCardProps {
@@ -11,6 +13,7 @@ interface TagDistributionCardProps {
 
 export function TagDistributionCard({ sessions }: TagDistributionCardProps) {
   const stats = useMemo(() => getTagDistribution(sessions), [sessions]);
+  const { getTagIcon } = useTags();
 
   return (
     <View style={styles.card}>
@@ -24,7 +27,14 @@ export function TagDistributionCard({ sessions }: TagDistributionCardProps) {
           {stats.map((item) => (
             <View key={item.tag} style={styles.rowBlock}>
               <View style={styles.rowHeader}>
-                <Text style={styles.tagName}>{item.tag}</Text>
+                <View style={styles.tagLabelRow}>
+                  <SessionTagIcon
+                    iconId={getTagIcon(item.tag)}
+                    size={14}
+                    color={TEMPO_COLORS.ink}
+                  />
+                  <Text style={styles.tagName}>{item.tag}</Text>
+                </View>
                 <Text style={styles.tagPercent}>{item.percentage}%</Text>
               </View>
               <View style={styles.track}>
@@ -66,6 +76,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  tagLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
   },
   tagName: {
     fontFamily: TEMPO_FONTS.sansRegular,

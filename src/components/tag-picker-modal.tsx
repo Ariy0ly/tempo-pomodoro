@@ -12,6 +12,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import {
+  SessionTagIcon,
+  TAG_ICON_OPTIONS,
+  type TagIconId,
+} from '@/components/icons/tempo-icons';
 import { TEMPO_COLORS, TEMPO_FONTS } from '@/constants/moods';
 import { DEFAULT_TAG, useTags } from '@/context/tag-context';
 
@@ -21,13 +26,15 @@ interface TagPickerModalProps {
 }
 
 export function TagPickerModal({ visible, onClose }: TagPickerModalProps) {
-  const { tags, selectedTag, selectTag, addTag, removeTag } = useTags();
+  const { tags, selectedTag, getTagIcon, selectTag, addTag, removeTag } = useTags();
   const [draft, setDraft] = useState('');
+  const [draftIcon, setDraftIcon] = useState<TagIconId>('tag');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
 
   const handleClose = () => {
     setDraft('');
+    setDraftIcon('tag');
     setErrorMessage(null);
     onClose();
   };
@@ -38,7 +45,7 @@ export function TagPickerModal({ visible, onClose }: TagPickerModalProps) {
   };
 
   const handleAddTag = () => {
-    const result = addTag(draft);
+    const result = addTag(draft, draftIcon);
     if (!result.ok) {
       setErrorMessage(result.error ?? 'Could not add tag.');
       return;
@@ -88,6 +95,8 @@ export function TagPickerModal({ visible, onClose }: TagPickerModalProps) {
             {tags.map((tag) => {
               const isSelected = tag === selectedTag;
               const isDefault = tag === DEFAULT_TAG;
+              const iconId = getTagIcon(tag);
+              const iconColor = isSelected ? TEMPO_COLORS.background : TEMPO_COLORS.ink;
 
               return (
                 <View
@@ -105,6 +114,7 @@ export function TagPickerModal({ visible, onClose }: TagPickerModalProps) {
                       isDefault && styles.tagSelectAreaFull,
                       pressed && styles.pressed,
                     ]}>
+                    <SessionTagIcon iconId={iconId} size={14} color={iconColor} />
                     <Text
                       style={[
                         styles.tagLabel,
@@ -131,6 +141,35 @@ export function TagPickerModal({ visible, onClose }: TagPickerModalProps) {
                     </Pressable>
                   )}
                 </View>
+              );
+            })}
+          </ScrollView>
+
+          <Text style={styles.iconPickerLabel}>Icon for new tag</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.iconRow}>
+            {TAG_ICON_OPTIONS.map((option) => {
+              const active = draftIcon === option.id;
+              return (
+                <Pressable
+                  key={option.id}
+                  onPress={() => setDraftIcon(option.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Choose ${option.label} icon`}
+                  style={({ pressed }) => [
+                    styles.iconOption,
+                    active ? styles.iconOptionActive : styles.iconOptionIdle,
+                    pressed && styles.pressed,
+                  ]}>
+                  <SessionTagIcon
+                    iconId={option.id}
+                    size={17}
+                    color={active ? TEMPO_COLORS.background : TEMPO_COLORS.ink}
+                  />
+                </Pressable>
               );
             })}
           </ScrollView>
@@ -219,7 +258,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   tagsScroll: {
-    maxHeight: 180,
+    maxHeight: 160,
   },
   tagsWrap: {
     flexDirection: 'row',
@@ -243,12 +282,14 @@ const styles = StyleSheet.create({
   },
   tagSelectArea: {
     minHeight: 46,
-    paddingLeft: 18,
+    paddingLeft: 14,
     paddingRight: 10,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
   },
   tagSelectAreaFull: {
-    paddingRight: 18,
+    paddingRight: 16,
   },
   tagLabel: {
     fontFamily: TEMPO_FONTS.sansRegular,
@@ -273,11 +314,38 @@ const styles = StyleSheet.create({
     fontSize: 18,
     lineHeight: 20,
   },
+  iconPickerLabel: {
+    fontFamily: TEMPO_FONTS.sansMedium,
+    fontSize: 12,
+    color: '#5C5C57',
+    marginTop: 18,
+    marginBottom: 8,
+  },
+  iconRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  iconOption: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconOptionIdle: {
+    borderColor: 'rgba(30, 30, 28, 0.22)',
+    backgroundColor: '#F3EFE6',
+  },
+  iconOptionActive: {
+    borderColor: TEMPO_COLORS.ink,
+    backgroundColor: TEMPO_COLORS.ink,
+  },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginTop: 20,
+    marginTop: 12,
   },
   input: {
     flex: 1,

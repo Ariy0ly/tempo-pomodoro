@@ -126,3 +126,148 @@ export function BellIcon({ size = 34, color }: IconProps) {
     </Svg>
   );
 }
+
+export type TagIconId =
+  | 'tag'
+  | 'book'
+  | 'laptop'
+  | 'moon'
+  | 'dumbbell'
+  | 'music'
+  | 'coffee'
+  | 'sparkles';
+
+export const TAG_ICON_OPTIONS: readonly { id: TagIconId; label: string }[] = [
+  { id: 'tag', label: 'Tag' },
+  { id: 'book', label: 'Book' },
+  { id: 'laptop', label: 'Work' },
+  { id: 'moon', label: 'Sleep' },
+  { id: 'dumbbell', label: 'Sport' },
+  { id: 'music', label: 'Music' },
+  { id: 'coffee', label: 'Coffee' },
+  { id: 'sparkles', label: 'Focus' },
+] as const;
+
+export function SessionTagIcon({
+  iconId = 'tag',
+  size = 15,
+  color,
+}: {
+  iconId?: TagIconId;
+  size?: number;
+  color: string;
+}) {
+  switch (iconId) {
+    case 'book':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
+          <Path
+            d="M3.5 4.5C3.5 3.95 3.95 3.5 4.5 3.5H8.5C9.33 3.5 10 4.17 10 5V16.5C10 15.67 9.33 15 8.5 15H4.5C3.95 15 3.5 14.55 3.5 14V4.5Z"
+            stroke={color}
+            strokeWidth={1.6}
+            strokeLinejoin="round"
+          />
+          <Path
+            d="M16.5 4.5C16.5 3.95 16.05 3.5 15.5 3.5H11.5C10.67 3.5 10 4.17 10 5V16.5C10 15.67 10.67 15 11.5 15H15.5C16.05 15 16.5 14.55 16.5 14V4.5Z"
+            stroke={color}
+            strokeWidth={1.6}
+            strokeLinejoin="round"
+          />
+        </Svg>
+      );
+    case 'laptop':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
+          <Rect
+            x={3.5}
+            y={4.5}
+            width={13}
+            height={9}
+            rx={1.5}
+            stroke={color}
+            strokeWidth={1.6}
+          />
+          <Path
+            d="M2 15.5H18"
+            stroke={color}
+            strokeWidth={1.6}
+            strokeLinecap="round"
+          />
+        </Svg>
+      );
+    case 'moon':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
+          <Path
+            d="M15.8 12.2A6.2 6.2 0 0 1 7.8 4.2A6.5 6.5 0 1 0 15.8 12.2Z"
+            stroke={color}
+            strokeWidth={1.6}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      );
+    case 'dumbbell':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
+          <Path
+            d="M6.5 10H13.5M4.5 7V13M15.5 7V13M2.8 8.2V11.8M17.2 8.2V11.8"
+            stroke={color}
+            strokeWidth={1.6}
+            strokeLinecap="round"
+          />
+        </Svg>
+      );
+    case 'music':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
+          <Path
+            d="M8 14.5V5.2L15.5 3.8V13"
+            stroke={color}
+            strokeWidth={1.6}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <Circle cx={6} cy={14.5} r={2} stroke={color} strokeWidth={1.6} />
+          <Circle cx={13.5} cy={13} r={2} stroke={color} strokeWidth={1.6} />
+        </Svg>
+      );
+    case 'coffee':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
+          <Path
+            d="M4 8.5H13.5V12.5C13.5 14.7 11.7 16.5 9.5 16.5H8C5.8 16.5 4 14.7 4 12.5V8.5Z"
+            stroke={color}
+            strokeWidth={1.6}
+            strokeLinejoin="round"
+          />
+          <Path
+            d="M13.5 9.5H15C16.1 9.5 17 10.4 17 11.5C17 12.6 16.1 13.5 15 13.5H13.5"
+            stroke={color}
+            strokeWidth={1.6}
+            strokeLinecap="round"
+          />
+          <Path
+            d="M7 4.2V5.8M10.5 4.2V5.8"
+            stroke={color}
+            strokeWidth={1.6}
+            strokeLinecap="round"
+          />
+        </Svg>
+      );
+    case 'sparkles':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
+          <Path
+            d="M10 3L11.4 7.6L16 9L11.4 10.4L10 15L8.6 10.4L4 9L8.6 7.6L10 3Z"
+            stroke={color}
+            strokeWidth={1.6}
+            strokeLinejoin="round"
+          />
+        </Svg>
+      );
+    case 'tag':
+    default:
+      return <TagIcon size={size} color={color} />;
+  }
+}
