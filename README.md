@@ -1,17 +1,20 @@
-# tempo-pomodoro-apps
 
-Tempo is a mood-based Pomodoro timer designed to make every study session feel more personal. Choose your mood, find your rhythm with soothing soundscapes, and build better study habits one session at a time. Focus at your own pace. Progress in your own way.
+<p align="center">
+  <img src="icon.png" width="110" alt="Tempo App Icon" />
+</p>
 
-## Get started
+<h1 align="center">Tempo</h1>
 
-1. Install dependencies
+<p align="center">
+  <strong>Your mood. Your Tempo.</strong>
+</p>
 
-   ```bash
-   npm install
-   ```
+<p align="center">
+  A mood-based Pomodoro experience designed around you.
+</p>
 
-2. Start the app
+<br />
 
-   ```bash
-   npx expo start
-   ```
+<p align="center">
+  <img src="tagline.png" width="100%" alt="Tempo - Your mood. Your Tempo." />
+</p>
